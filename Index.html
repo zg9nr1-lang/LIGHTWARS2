@@ -1,0 +1,2545 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LIGHT WARS (라이트 워즈) - 빛과 파동의 과학 RPG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070913;
+      font-family: 'Noto Sans KR', sans-serif;
+      color: #f8fafc;
+    }
+    .font-title {
+      font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    .btn-glow {
+      transition: all 0.18s ease;
+    }
+    .btn-glow:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+    }
+    .btn-glow:active {
+      transform: translateY(0);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden select-none">
+
+  <!-- 메인 게임 캔버스 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 상단 HUD (플레이 중 표시) -->
+  <div id="hudTop" class="hidden absolute top-0 left-0 right-0 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+    <!-- 좌측: 스테이지 & HP & 점수 -->
+    <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-3 sm:gap-4 pointer-events-auto">
+      <div>
+        <div id="stageBadge" class="text-[11px] font-bold text-sky-400 tracking-wider uppercase">STAGE 1 / 3</div>
+        <div id="stageTitleText" class="text-xs sm:text-sm font-extrabold text-white">반사와 굴절의 동굴</div>
+      </div>
+      <div class="h-7 w-px bg-slate-700"></div>
+      <div class="w-28 sm:w-36">
+        <div class="flex justify-between text-[11px] font-bold mb-1">
+          <span class="text-rose-300">HP (빛 에너지)</span>
+          <span id="hpText" class="text-white">100 / 100</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+          <div id="hpBar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-200" style="width: 100%;"></div>
+        </div>
+      </div>
+      <div class="hidden md:block h-7 w-px bg-slate-700"></div>
+      <div class="hidden md:block">
+        <div class="text-[10px] text-slate-400">SCORE / COMBO</div>
+        <div class="text-sm font-black text-amber-300 font-title">
+          <span id="scoreText">0</span> <span id="comboText" class="text-xs text-cyan-300 ml-1"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 중앙: 과학 원리 힌트 배너 -->
+    <div id="hintBanner" class="glass-panel rounded-2xl px-3.5 py-2 border-amber-400/40 bg-slate-900/90 max-w-md text-center pointer-events-auto">
+      <div class="flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-amber-300">
+        <span>💡</span>
+        <span id="hintTitle">과학 원리: 빛의 반사 & 굴절</span>
+      </div>
+      <p id="hintDesc" class="text-[11px] sm:text-xs text-slate-200 mt-0.5 leading-snug">
+        거울 방패는 정면 빛을 튕겨냅니다. 벽면 거울에 반사시켜 등 뒤를 노리세요!
+      </p>
+    </div>
+
+    <!-- 우측: 과학 도감 & 리셋 버튼 -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btnEncyclopedia" class="btn-glow glass-panel rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-cyan-300 border-cyan-400/40 flex items-center gap-1.5 cursor-pointer">
+        <span>📘</span>
+        <span>과학 도감</span>
+      </button>
+      <button id="btnRetryQuick" title="현재 스테이지 재시작" class="btn-glow glass-panel rounded-xl p-2 text-xs sm:text-sm font-bold text-slate-300 hover:text-white cursor-pointer">
+        🔄
+      </button>
+    </div>
+  </div>
+
+  <!-- 하단 컨트롤 바 (도구 설치 / 발사 모드 / 이동) -->
+  <div id="hudBottom" class="hidden absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+    <!-- 좌측: 이동 버튼 (터치 및 클릭 지원) -->
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button id="btnMoveLeft" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-sky-600 text-white font-bold flex items-center justify-center border border-slate-600 cursor-pointer">◀</button>
+      <button id="btnMoveRight" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-sky-600 text-white font-bold flex items-center justify-center border border-slate-600 cursor-pointer">▶</button>
+      <span class="hidden lg:inline text-[11px] text-slate-400 px-2">A/D 이동 · W 점프 · 마우스 조준 & 클릭 발사</span>
+    </div>
+
+    <!-- 중앙: 마법 모드 & 설치 도구 슬롯 -->
+    <div class="glass-panel rounded-2xl p-1.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <!-- 발사 모드 전환 (광선 vs 파동) -->
+      <button id="btnModeRay" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 shadow cursor-pointer flex items-center gap-1">
+        <span>✨</span><span>빛 광선</span>
+      </button>
+      <button id="btnModeWave" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-purple-300 border border-purple-500/40 cursor-pointer flex items-center gap-1">
+        <span>〰️</span><span>파동 [Q]</span>
+      </button>
+      <button id="btnWavePhase" class="hidden px-2.5 py-2 rounded-xl text-xs font-bold bg-fuchsia-600 text-white border border-fuchsia-300 cursor-pointer">
+        위상: 정위상 (+)
+      </button>
+
+      <div class="h-6 w-px bg-slate-700 mx-0.5"></div>
+
+      <!-- 설치 도구 (보조 거울 / 휴대용 프리즘) -->
+      <button id="btnToolMirror" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 cursor-pointer flex items-center gap-1">
+        <span>🪞</span><span>보조 거울 [1]</span>
+      </button>
+      <button id="btnToolPrism" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/30 cursor-pointer flex items-center gap-1">
+        <span>🔺</span><span>휴대 프리즘 [2]</span>
+      </button>
+      <button id="btnRotateTool" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" title="설치된 도구 회전 (R키 또는 마우스 휠)">
+        ↻ 회전 [R]
+      </button>
+      <button id="btnClearTools" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 cursor-pointer" title="설치 도구 회수">
+        회수 (<span id="toolCountText">0/2</span>)
+      </button>
+    </div>
+
+    <!-- 우측: 발사 버튼 (모바일/터치 친화) -->
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto">
+      <button id="btnFireAction" class="btn-glow px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-cyan-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer">
+        ⚡ 광선 발사 (Space)
+      </button>
+    </div>
+  </div>
+
+  <!-- 1. 타이틀 오버레이 화면 -->
+  <div id="titleOverlay" class="absolute inset-0 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm z-20">
+    <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 text-center border-cyan-400/40 relative overflow-hidden">
+      <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold mb-3">
+        중학교 2학년 과학 '빛과 파동' 연계 판타지 액션 퍼즐
+      </div>
+      <h1 class="font-title text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-white to-cyan-300 bg-clip-text text-transparent drop-shadow">
+        LIGHT WARS
+      </h1>
+      <p class="text-sm sm:text-base font-bold text-amber-300 mt-1">라이트 워즈 : 빛과 파동으로 어둠의 세계를 구하라!</p>
+
+      <!-- 타이틀 내 주인공 미니 프리뷰 캔버스 -->
+      <div class="my-4 flex justify-center">
+        <canvas id="heroPreviewCanvas" width="170" height="170" class="rounded-2xl bg-slate-900/80 border border-slate-700/80 animate-float"></canvas>
+      </div>
+
+      <div class="bg-slate-900/85 rounded-2xl p-3.5 text-left text-xs sm:text-sm text-slate-200 space-y-1.5 border border-slate-700/70 mb-5">
+        <div class="font-bold text-cyan-300">🎯 게임 목표 및 조작 방법</div>
+        <p>• <b>빛의 프리즘 술사</b>가 되어 총 10단계 스테이지의 어둠 몬스터를 물리치세요!</p>
+        <p>• <b>조준 및 발사:</b> 마우스로 지팡이 각도를 조준하고 <b>클릭</b> (또는 <b>Space</b>)으로 빛 발사</p>
+        <p>• <b>도구 배치:</b> <b>[1] 보조 거울</b>, <b>[2] 프리즘</b>을 맵에 설치(우클릭도 가능)하고 <b>[R] / 휠</b>로 회전시켜 경로 설계</p>
+        <p>• <b>파동 모드:</b> 최종 보스전에서는 <b>[Q] 파동 모드</b>로 반대 위상을 맞춰 방어막을 파괴하세요!</p>
+      </div>
+
+      <button id="btnStartGame" class="btn-glow w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 text-slate-950 font-black text-base sm:text-lg tracking-wide cursor-pointer shadow-lg">
+        ✨ 모험 시작하기 (START)
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. 스테이지 클리어 보상 선택 모달 -->
+  <div id="rewardModal" class="hidden absolute inset-0 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md z-30">
+    <div class="glass-panel max-w-2xl w-full rounded-3xl p-6 text-center border-amber-400/50">
+      <div class="text-xs font-bold text-amber-300 uppercase tracking-widest">STAGE CLEAR!</div>
+      <h2 id="rewardTitle" class="text-2xl sm:text-3xl font-black text-white mt-1">스테이지 클리어 보상 선택</h2>
+      <p class="text-xs sm:text-sm text-slate-300 mt-1 mb-5">다음 스테이지로 나아가기 전, 빛의 유물 1가지를 선택하세요.</p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+        <button data-reward="potion" class="reward-card btn-glow rounded-2xl p-4 bg-slate-900/90 border border-rose-400/40 hover:border-rose-300 cursor-pointer flex flex-col justify-between">
+          <div>
+            <div class="text-3xl mb-2">🧪</div>
+            <div class="font-extrabold text-rose-300 text-sm sm:text-base">빛의 회복 물약</div>
+            <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">소모된 빛 에너지를 즉시 보충하여 <b>체력(HP)을 40 회복</b>합니다.</p>
+          </div>
+          <div class="mt-3 text-[11px] font-bold text-rose-400">선택하기 →</div>
+        </button>
+
+        <button data-reward="guide" class="reward-card btn-glow rounded-2xl p-4 bg-slate-900/90 border border-cyan-400/40 hover:border-cyan-300 cursor-pointer flex flex-col justify-between">
+          <div>
+            <div class="text-3xl mb-2">📐</div>
+            <div class="font-extrabold text-cyan-300 text-sm sm:text-base">각도 보정 가이드라인</div>
+            <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">지팡이 조준 시 반사·굴절되는 <b>예상 경로 점선을 2배 더 길게</b> 표시합니다.</p>
+          </div>
+          <div class="mt-3 text-[11px] font-bold text-cyan-400">선택하기 →</div>
+        </button>
+
+        <button data-reward="prism" class="reward-card btn-glow rounded-2xl p-4 bg-slate-900/90 border border-amber-400/40 hover:border-amber-300 cursor-pointer flex flex-col justify-between">
+          <div>
+            <div class="text-3xl mb-2">💎</div>
+            <div class="font-extrabold text-amber-300 text-sm sm:text-base">프리즘 증폭기</div>
+            <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">빛 광선의 <b>공격력이 35% 증가</b>하고 <b>다중 반사 횟수가 +1</b> 늘어납니다.</p>
+          </div>
+          <div class="mt-3 text-[11px] font-bold text-amber-400">선택하기 →</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 과학 도감 모달 -->
+  <div id="encyclopediaModal" class="hidden absolute inset-0 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md z-40">
+    <div class="glass-panel max-w-3xl w-full max-h-[88vh] rounded-3xl p-5 sm:p-6 flex flex-col border-cyan-400/50">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div>
+          <span class="text-xs font-bold text-cyan-400">MIDDLE SCHOOL SCIENCE ARCHIVE</span>
+          <h2 class="text-xl sm:text-2xl font-black text-white">📘 빛과 파동 과학 도감</h2>
+        </div>
+        <button id="btnCloseEncyclopedia" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold text-slate-200 border border-slate-600 cursor-pointer">
+          닫기 ✕
+        </button>
+      </div>
+
+      <div class="overflow-y-auto mt-4 space-y-4 pr-1 text-xs sm:text-sm">
+        <!-- 원리 카드 1: 빛의 반사 -->
+        <div class="rounded-2xl p-4 bg-slate-900/90 border border-cyan-500/30 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+          <div class="md:col-span-2 space-y-1">
+            <div class="font-extrabold text-cyan-300 text-base">1. 빛의 반사 (Reflection) — 공략 대상: 미러 가디언</div>
+            <p class="text-slate-200">빛이 직진하다가 거울이나 매끄러운 물체의 표면에 부딪혀 진행 방향이 꺾여 되돌아나가는 현상입니다.</p>
+            <p class="text-amber-300 font-semibold">• 핵심 법칙: 입사각 = 반사각 (법선을 기준으로 들어오는 각과 나가는 각이 같음)</p>
+            <p class="text-slate-400 text-xs">• 게임 적용: 미러 가디언의 정면 방패를 피해 벽면 거울이나 보조 거울에 빛을 반사시켜 등 뒤 약점을 타격합니다.</p>
+          </div>
+          <svg viewBox="0 0 180 100" class="w-full h-24 bg-slate-950 rounded-xl border border-slate-800">
+            <line x1="20" y1="80" x2="160" y2="80" stroke="#38bdf8" stroke-width="4" />
+            <line x1="90" y1="15" x2="90" y2="80" stroke="#64748b" stroke-dasharray="3,3" stroke-width="1.5" />
+            <line x1="35" y1="20" x2="90" y2="80" stroke="#fde047" stroke-width="2.5" />
+            <line x1="90" y1="80" x2="145" y2="20" stroke="#fde047" stroke-width="2.5" />
+            <text x="58" y="45" fill="#fde047" font-size="9">입사각</text>
+            <text x="96" y="45" fill="#38bdf8" font-size="9">반사각</text>
+          </svg>
+        </div>
+
+        <!-- 원리 카드 2: 빛의 굴절 -->
+        <div class="rounded-2xl p-4 bg-slate-900/90 border border-sky-500/30 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+          <div class="md:col-span-2 space-y-1">
+            <div class="font-extrabold text-sky-300 text-base">2. 빛의 굴절 (Refraction) — 공략 대상: 굴절 유령</div>
+            <p class="text-slate-200">빛이 공기에서 물이나 유리처럼 성질이 다른 투명한 물질(매질)로 비스듬히 진행할 때 경계면에서 진행 방향이 꺾이는 현상입니다.</p>
+            <p class="text-amber-300 font-semibold">• 핵심 원리: 매질에 따라 빛의 속력이 달라지기 때문에 경로가 꺾임 (입사각 &gt; 굴절각)</p>
+            <p class="text-slate-400 text-xs">• 게임 적용: 푸른 수정 매질 뒤에 숨은 굴절 유령을 맞추려면 꺾이는 각도를 예측해 조준해야 합니다.</p>
+          </div>
+          <svg viewBox="0 0 180 100" class="w-full h-24 bg-slate-950 rounded-xl border border-slate-800">
+            <rect x="10" y="50" width="160" height="42" fill="rgba(56,189,248,0.22)" />
+            <line x1="10" y1="50" x2="170" y2="50" stroke="#38bdf8" stroke-width="1.5" />
+            <line x1="90" y1="10" x2="90" y2="90" stroke="#64748b" stroke-dasharray="3,3" stroke-width="1.5" />
+            <line x1="35" y1="12" x2="90" y2="50" stroke="#fde047" stroke-width="2.5" />
+            <line x1="90" y1="50" x2="118" y2="90" stroke="#38bdf8" stroke-width="2.5" />
+            <text x="18" y="30" fill="#cbd5e1" font-size="9">공기 (빠름)</text>
+            <text x="18" y="72" fill="#7dd3fc" font-size="9">수정 매질 (느림)</text>
+          </svg>
+        </div>
+
+        <!-- 원리 카드 3: 빛의 분산 -->
+        <div class="rounded-2xl p-4 bg-slate-900/90 border border-amber-500/30 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+          <div class="md:col-span-2 space-y-1">
+            <div class="font-extrabold text-amber-300 text-base">3. 빛의 분산 (Dispersion) — 공략 대상: 그림자 몬스터</div>
+            <p class="text-slate-200">햇빛이나 백색광이 삼각 프리즘을 통과할 때 색깔(파장)에 따라 굴절하는 정도가 달라 여러 가지 색의 띠(스펙트럼)로 나누어지는 현상입니다.</p>
+            <p class="text-amber-300 font-semibold">• 핵심 원리: 빨간색 빛은 적게 꺾이고, 파란색·보라색 빛은 크게 꺾임</p>
+            <p class="text-slate-400 text-xs">• 게임 적용: 그림자 몬스터(R/G/B)는 백색광을 흡수하므로, 프리즘으로 분산된 해당 색깔 광선으로 타격합니다.</p>
+          </div>
+          <svg viewBox="0 0 180 100" class="w-full h-24 bg-slate-950 rounded-xl border border-slate-800">
+            <polygon points="90,20 55,82 125,82" fill="rgba(255,255,255,0.12)" stroke="#e2e8f0" stroke-width="2" />
+            <line x1="15" y1="58" x2="73" y2="52" stroke="#ffffff" stroke-width="3" />
+            <line x1="106" y1="49" x2="165" y2="38" stroke="#ef4444" stroke-width="2" />
+            <line x1="108" y1="53" x2="165" y2="54" stroke="#22c55e" stroke-width="2" />
+            <line x1="110" y1="57" x2="165" y2="72" stroke="#3b82f6" stroke-width="2" />
+          </svg>
+        </div>
+
+        <!-- 원리 카드 4: 파동의 간섭 (심화) -->
+        <div class="rounded-2xl p-4 bg-slate-900/90 border border-fuchsia-500/30 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+          <div class="md:col-span-2 space-y-1">
+            <div class="font-extrabold text-fuchsia-300 text-base">4. 파동의 간섭 (Interference) [심화] — 공략 대상: 보스 보호막</div>
+            <p class="text-slate-200">두 개 이상의 파동이 같은 공간에서 만날 때 서로 중첩되어 진폭이 커지거나(보강 간섭) 작아지는(상쇄 간섭) 현상입니다.</p>
+            <p class="text-amber-300 font-semibold">• 핵심 원리: 마루와 골이 서로 반대 위상으로 만나면 파동이 상쇄되어 소멸함</p>
+            <p class="text-slate-400 text-xs">• 게임 적용: [Q] 파동 모드에서 보스 파동과 반대 위상(+ / -)을 선택해 발사하면 상쇄 간섭으로 보호막이 붕괴됩니다.</p>
+          </div>
+          <svg viewBox="0 0 180 100" class="w-full h-24 bg-slate-950 rounded-xl border border-slate-800">
+            <path d="M 15 32 Q 35 10, 55 32 T 95 32" fill="none" stroke="#c084fc" stroke-width="2" />
+            <path d="M 15 68 Q 35 90, 55 68 T 95 68" fill="none" stroke="#38bdf8" stroke-width="2" />
+            <line x1="112" y1="50" x2="165" y2="50" stroke="#fde047" stroke-width="2.5" />
+            <text x="112" y="38" fill="#fde047" font-size="9">상쇄 간섭 (0)</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 게임 오버 / 최종 클리어 모달 -->
+  <div id="endModal" class="hidden absolute inset-0 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md z-30">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-7 text-center border-amber-400/50">
+      <div id="endEmoji" class="text-5xl mb-3">🏆</div>
+      <h2 id="endTitle" class="text-2xl sm:text-3xl font-black text-white">빛의 세계를 구했습니다!</h2>
+      <p id="endSubtitle" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+        빛의 반사, 굴절, 분산, 파동의 간섭 원리를 완벽히 활용하여 어둠의 지배자를 물리쳤습니다!
+      </p>
+      <div class="my-5 p-4 rounded-2xl bg-slate-900/90 border border-slate-700">
+        <div class="text-xs text-slate-400">최종 탐구 점수</div>
+        <div id="endScore" class="font-title text-3xl font-black text-amber-300 mt-1">0</div>
+      </div>
+      <button id="btnRestartAll" class="btn-glow w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 to-cyan-300 text-slate-950 font-black text-base cursor-pointer">
+        🔄 처음부터 다시 도전하기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * LIGHT WARS (라이트 워즈) - 중학교 2학년 과학 '빛과 파동' 연계 판타지 액션 퍼즐 웹게임
+     * 물리 광선 추적(반사, 굴절, 프리즘 분산) 및 파동 상쇄 간섭 엔진 + Web Audio 효과음 내장
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI 요소 참조
+    const titleOverlay = document.getElementById('titleOverlay');
+    const hudTop = document.getElementById('hudTop');
+    const hudBottom = document.getElementById('hudBottom');
+    const rewardModal = document.getElementById('rewardModal');
+    const encyclopediaModal = document.getElementById('encyclopediaModal');
+    const endModal = document.getElementById('endModal');
+
+    // 간단한 Web Audio API 효과음 합성기 (외부 사운드 파일 불필요)
+    let audioCtx = null;
+    function playSynthSound(type) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'ray') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(780, now);
+          osc.frequency.exponentialRampToValueAtTime(1420, now + 0.14);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (type === 'wave') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } else if (type === 'hit') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(540, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+          gain.gain.setValueAtTime(0.13, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === 'shield') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(140, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } else if (type === 'clear') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.12);
+          osc.frequency.setValueAtTime(783.99, now + 0.24);
+          osc.frequency.setValueAtTime(1046.5, now + 0.36);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+          osc.start(now);
+          osc.stop(now + 0.55);
+        }
+      } catch (e) {
+        // 오디오 차단 환경 무시
+      }
+    }
+
+    // 게임 전역 상태
+    const state = {
+      screen: 'title', // 'title' | 'playing' | 'paused' | 'reward' | 'gameover' | 'victory'
+      stage: 1,
+      hp: 100,
+      maxHp: 100,
+      score: 0,
+      combo: 0,
+      fireMode: 'ray', // 'ray' | 'wave'
+      wavePhase: 1,    // 1: 정위상(+), -1: 역위상(-)
+      selectedTool: null, // 'mirror' | 'prism' | null
+      selectedToolIndex: -1,
+      upgrades: {
+        guideLength: 420,
+        damageMult: 1.0,
+        maxBounces: 5
+      },
+      player: {
+        x: 140,
+        y: 0,
+        vy: 0,
+        isGrounded: true,
+        aimAngle: -0.2,
+        fireCooldown: 0,
+        staffGlow: 0
+      },
+      mouse: {
+        x: 400,
+        y: 300,
+        down: false
+      },
+      keys: {},
+      // 스테이지 오브젝트
+      mirrors: [],         // 고정 거울 벽면 [{x1, y1, x2, y2, fixed}]
+      userTools: [],       // 플레이어 설치 도구 [{type:'mirror'|'prism', x, y, angle}]
+      mediums: [],         // 굴절 매질 구역 [{x, y, w, h, n}]
+      prisms: [],          // 고정 삼각 프리즘 [{x, y, size, angle}]
+      monsters: [],        // 몬스터 배열
+      activeBeams: [],     // 발사된 광선 이펙트 배열
+      playerWaves: [],     // 플레이어가 쏜 파동 투사체
+      enemyWaves: [],      // 보스가 쏜 어둠 파동 투사체
+      particles: [],       // 파티클 이펙트
+      floatingTexts: [],   // 교육 피드백 팝업 텍스트
+      bgCrystals: [],      // 배경 크리스탈 장식
+      time: 0,
+      stageTransitioning: false
+    };
+
+    // 캔버스 크기 반응형 조정
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const groundY = canvas.height - 135;
+      if (state.player.isGrounded || state.player.y === 0 || state.player.y > groundY) {
+        state.player.y = groundY;
+        state.player.vy = 0;
+        state.player.isGrounded = true;
+      }
+      state.player.x = Math.min(Math.max(state.player.x, 70), Math.min(360, canvas.width * 0.35));
+      if (state.bgCrystals.length === 0) {
+        initBackgroundCrystals();
+      }
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // 배경 수정 동굴 크리스탈 생성
+    function initBackgroundCrystals() {
+      state.bgCrystals = [];
+      const colors = ['#38bdf8', '#818cf8', '#c084fc', '#2dd4bf', '#f472b6'];
+      for (let i = 0; i < 24; i++) {
+        state.bgCrystals.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          size: 14 + Math.random() * 28,
+          angle: (Math.random() - 0.5) * 0.8,
+          color: colors[i % colors.length],
+          alpha: 0.08 + Math.random() * 0.14,
+          pulseOffset: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    /**
+     * 주인공 캐릭터 그리기 (유저 스케치 기반: 사이드 포니테일, 큰 리본, 흰 케이프, 남색 주름치마, 마름모 프리즘 지팡이)
+     */
+    function drawHeroCharacter(c, x, y, aimAngle, glowIntensity = 0, scale = 1) {
+      c.save();
+      c.translate(x, y);
+      c.scale(scale, scale);
+
+      // 바닥 마법진 빛 오라
+      const auraGrad = c.createRadialGradient(0, 38, 4, 0, 38, 44);
+      auraGrad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+      auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      c.fillStyle = auraGrad;
+      c.beginPath();
+      c.ellipse(0, 38, 42, 12, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // 1. 뒤쪽 긴 사이드 포니테일 머리카락
+      c.fillStyle = '#e6c384';
+      c.strokeStyle = '#78552b';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-10, -34);
+      c.quadraticCurveTo(-36, -28, -32, 18);
+      c.quadraticCurveTo(-24, 26, -18, 8);
+      c.quadraticCurveTo(-20, -14, -6, -24);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // 2. 허리 뒤로 휘날리는 리본 테일
+      c.fillStyle = '#f8fafc';
+      c.strokeStyle = '#64748b';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(-8, 12);
+      c.lineTo(-24, 34);
+      c.lineTo(-16, 31);
+      c.lineTo(-13, 37);
+      c.lineTo(-3, 15);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(8, 12);
+      c.lineTo(24, 34);
+      c.lineTo(16, 31);
+      c.lineTo(13, 37);
+      c.lineTo(3, 15);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // 3. 다리 및 리본 스트랩 슈즈
+      c.fillStyle = '#ffedd5';
+      c.fillRect(-10, 20, 6, 18);
+      c.fillRect(4, 20, 6, 18);
+
+      c.fillStyle = '#1e293b';
+      c.fillRect(-10, 26, 6, 12);
+      c.fillRect(4, 26, 6, 12);
+      c.fillStyle = '#334155';
+      c.beginPath();
+      c.roundRect(-12, 34, 9, 6, 3);
+      c.roundRect(3, 34, 9, 6, 3);
+      c.fill();
+
+      // 4. 남색 주름치마
+      c.fillStyle = '#1e3a8a';
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(-12, 8);
+      c.lineTo(12, 8);
+      c.lineTo(19, 24);
+      c.lineTo(-19, 24);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      c.strokeStyle = '#fde047';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(-17, 21);
+      c.lineTo(17, 21);
+      c.stroke();
+
+      // 5. 검은색 긴 팔 토시 & 팔
+      c.strokeStyle = '#1e293b';
+      c.lineWidth = 5;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-11, -3);
+      c.lineTo(-19, 11);
+      c.moveTo(11, -3);
+      c.lineTo(17, 8);
+      c.stroke();
+
+      // 6. 짧은 흰색 케이프 망토
+      c.fillStyle = '#f8fafc';
+      c.strokeStyle = '#475569';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(-11, -10);
+      c.lineTo(11, -10);
+      c.lineTo(20, 7);
+      c.quadraticCurveTo(0, 11, -20, 7);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // 케이프 중앙 브로치
+      c.fillStyle = '#38bdf8';
+      c.beginPath();
+      c.arc(0, -5, 3.5, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#fbbf24';
+      c.lineWidth = 1.2;
+      c.stroke();
+
+      // 7. 얼굴 & 앞머리
+      c.fillStyle = '#ffedd5';
+      c.beginPath();
+      c.arc(0, -24, 15, 0, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = '#0284c7';
+      c.beginPath();
+      c.ellipse(-5, -22, 2.6, 3.6, 0, 0, Math.PI * 2);
+      c.ellipse(6, -22, 2.6, 3.6, 0, 0, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(-5.7, -23.3, 1.1, 0, Math.PI * 2);
+      c.arc(5.3, -23.3, 1.1, 0, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = '#f3d59b';
+      c.strokeStyle = '#78552b';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(0, -26, 15.5, Math.PI * 0.95, Math.PI * 2.05);
+      c.lineTo(14, -18);
+      c.quadraticCurveTo(7, -27, 2, -17);
+      c.quadraticCurveTo(-2, -27, -7, -18);
+      c.quadraticCurveTo(-11, -26, -15, -18);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // 8. 오른쪽 위 큰 흰색/금색 리본 장식
+      c.save();
+      c.translate(12, -36);
+      c.rotate(0.35);
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = '#eab308';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(-10, -6);
+      c.lineTo(-8, 6);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(10, -6);
+      c.lineTo(8, 6);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      c.fillStyle = '#facc15';
+      c.beginPath();
+      c.arc(0, 0, 2.8, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+
+      // 9. 마름모 프레임 프리즘 지팡이
+      c.save();
+      c.translate(10, 2);
+      c.rotate(aimAngle);
+
+      c.strokeStyle = '#cbd5e1';
+      c.lineWidth = 3.5;
+      c.beginPath();
+      c.moveTo(-26, 0);
+      c.lineTo(42, 0);
+      c.stroke();
+
+      c.fillStyle = '#fbbf24';
+      c.fillRect(36, -3.5, 5, 7);
+
+      const headX = 52;
+      c.strokeStyle = '#fbbf24';
+      c.lineWidth = 2.8;
+      c.beginPath();
+      c.moveTo(headX - 12, 0);
+      c.lineTo(headX, -12);
+      c.lineTo(headX + 12, 0);
+      c.lineTo(headX, 12);
+      c.closePath();
+      c.stroke();
+
+      const prismGrad = c.createLinearGradient(headX - 7, -7, headX + 7, 7);
+      prismGrad.addColorStop(0, '#f472b6');
+      prismGrad.addColorStop(0.5, '#ffffff');
+      prismGrad.addColorStop(1, '#38bdf8');
+      c.fillStyle = prismGrad;
+      c.beginPath();
+      c.moveTo(headX - 9, 0);
+      c.lineTo(headX, -9);
+      c.lineTo(headX + 9, 0);
+      c.lineTo(headX, 9);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // 마법 발사 글로우 이펙트
+      if (glowIntensity > 0) {
+        c.fillStyle = `rgba(255, 255, 255, ${glowIntensity * 0.65})`;
+        c.beginPath();
+        c.arc(headX, 0, 14 + glowIntensity * 12, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      c.restore();
+      c.restore();
+    }
+
+    // 타이틀 화면 주인공 미리보기 캔버스 렌더링
+    function renderHeroPreview() {
+      const previewCanvas = document.getElementById('heroPreviewCanvas');
+      if (!previewCanvas) return;
+      const pctx = previewCanvas.getContext('2d');
+      pctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+      const bg = pctx.createRadialGradient(85, 85, 10, 85, 85, 95);
+      bg.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+      bg.addColorStop(1, 'rgba(15, 23, 42, 0.95)');
+      pctx.fillStyle = bg;
+      pctx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+      drawHeroCharacter(pctx, 74, 92, -0.35, 0.35, 1.15);
+    }
+
+    // 지팡이 끝 마름모 프레임 위치 계산
+    function getStaffTipPosition() {
+      const baseX = state.player.x + 10;
+      const baseY = state.player.y + 2;
+      const dist = 62;
+      return {
+        x: baseX + Math.cos(state.player.aimAngle) * dist,
+        y: baseY + Math.sin(state.player.aimAngle) * dist
+      };
+    }
+
+    // 스테이지 초기화 (총 10단계)
+    function loadStage(stageNum) {
+      const W = canvas.width;
+      const H = canvas.height;
+      state.stage = stageNum;
+      state.stageTransitioning = false;
+      state.mirrors = [];
+      state.userTools = [];
+      state.selectedTool = null;
+      state.selectedToolIndex = -1;
+      state.mediums = [];
+      state.prisms = [];
+      state.monsters = [];
+      state.activeBeams = [];
+      state.playerWaves = [];
+      state.enemyWaves = [];
+      state.particles = [];
+      state.floatingTexts = [];
+      state.player.y = H - 135;
+      state.player.vy = 0;
+      state.player.isGrounded = true;
+
+      document.getElementById('stageBadge').textContent = `STAGE ${stageNum} / 10`;
+      updateHudStats();
+      updateToolButtons();
+
+      if (stageNum === 1) {
+        // [Stage 1: 반사와 굴절의 동굴]
+        document.getElementById('stageTitleText').textContent = '반사와 굴절의 동굴';
+        document.getElementById('hintTitle').textContent = '과학 원리: 빛의 반사 & 빛의 굴절';
+        document.getElementById('hintDesc').textContent = '미러 가디언은 천장 거울에 반사시켜 등 뒤를 노리고, 굴절 유령은 푸른 매질 속 꺾이는 각도를 계산해 맞히세요!';
+
+        state.fireMode = 'ray';
+        updateModeButtons();
+
+        // 상단 천장 대형 거울 반사판
+        state.mirrors.push({
+          x1: W * 0.28, y1: 115,
+          x2: W * 0.80, y2: 132,
+          fixed: true
+        });
+        // 우측 벽 보조 거울
+        state.mirrors.push({
+          x1: W - 65, y1: 140,
+          x2: W - 80, y2: H * 0.56,
+          fixed: true
+        });
+
+        // 굴절 매질 구역 (유리/물 블록 - 훨씬 넓고 넉넉하게 확장)
+        state.mediums.push({
+          x: W * 0.34,
+          y: H * 0.38,
+          w: W * 0.42,
+          h: H * 0.44,
+          n: 1.38
+        });
+
+        // 몬스터 1: 미러 가디언
+        state.monsters.push({
+          id: 's1_guard',
+          type: 'mirror_guardian',
+          name: '미러 가디언',
+          x: W * 0.62,
+          y: H * 0.25,
+          baseY: H * 0.25,
+          radius: 34,
+          hp: 100,
+          maxHp: 100,
+          shieldSide: 'left',
+          attackTimer: 4.5,
+          bobOffset: 0
+        });
+
+        // 몬스터 2: 굴절 유령
+        state.monsters.push({
+          id: 's1_refract',
+          type: 'refraction_phantom',
+          name: '굴절 유령',
+          x: W * 0.62,
+          y: H * 0.64,
+          baseY: H * 0.64,
+          radius: 52,
+          hp: 70,
+          maxHp: 70,
+          attackTimer: 6.4,
+          bobOffset: 1.8
+        });
+
+      } else if (stageNum === 2) {
+        // [Stage 2: 반사 회랑]
+        document.getElementById('stageTitleText').textContent = '반사 회랑';
+        document.getElementById('hintTitle').textContent = '과학 원리: 입사각 = 반사각 다중 반사 & 프리즘 활용';
+        document.getElementById('hintDesc').textContent = '상하단 거울과 삼각 프리즘을 활용해 빛을 반사·분산시키며 미러 가디언의 후면 약점을 공략하세요!';
+
+        state.fireMode = 'ray';
+        updateModeButtons();
+
+        state.mirrors.push(
+          { x1: W * 0.25, y1: 112, x2: W * 0.78, y2: 124, fixed: true },
+          { x1: W * 0.36, y1: H - 125, x2: W * 0.84, y2: H - 115, fixed: true }
+        );
+        state.prisms.push({ x: W * 0.44, y: H * 0.44, size: 72, angle: 0, fixed: true });
+
+        state.monsters.push(
+          { id: 's2_g1', type: 'mirror_guardian', name: '미러 가디언 A', x: W * 0.60, y: H * 0.26, baseY: H * 0.26, radius: 34, hp: 90, maxHp: 90, attackTimer: 4.6, bobOffset: 0.2 },
+          { id: 's2_g2', type: 'mirror_guardian', name: '미러 가디언 B', x: W * 0.76, y: H * 0.60, baseY: H * 0.60, radius: 34, hp: 95, maxHp: 95, attackTimer: 5.2, bobOffset: 1.9 }
+        );
+
+      } else if (stageNum === 3) {
+        // [Stage 3: 수정 수로의 굴절]
+        document.getElementById('stageTitleText').textContent = '수정 수로의 굴절';
+        document.getElementById('hintTitle').textContent = '과학 원리: 매질 경계에서의 빛의 굴절';
+        document.getElementById('hintDesc').textContent = '굴절률이 다른 두 수정 수로 뒤에 숨은 굴절 유령과 수호자를 정확히 조준해 처치하세요!';
+
+        state.fireMode = 'ray';
+        updateModeButtons();
+
+        state.mediums.push(
+          { x: W * 0.30, y: H * 0.20, w: W * 0.34, h: H * 0.26, n: 1.33 },
+          { x: W * 0.36, y: H * 0.50, w: W * 0.40, h: H * 0.28, n: 1.45 }
+        );
+
+        state.monsters.push(
+          { id: 's3_r1', type: 'refraction_phantom', name: '굴절 유령 I', x: W * 0.58, y: H * 0.32, baseY: H * 0.32, radius: 48, hp: 75, maxHp: 75, attackTimer: 5.5, bobOffset: 0.7 },
+          { id: 's3_r2', type: 'refraction_phantom', name: '굴절 유령 II', x: W * 0.72, y: H * 0.63, baseY: H * 0.63, radius: 48, hp: 85, maxHp: 85, attackTimer: 6.0, bobOffset: 2.3 }
+        );
+
+      } else if (stageNum === 4) {
+        // [Stage 4: 프리즘의 숲]
+        document.getElementById('stageTitleText').textContent = '프리즘의 숲';
+        document.getElementById('hintTitle').textContent = '과학 원리: 빛의 분산 (백색광 → 무지개 스펙트럼)';
+        document.getElementById('hintDesc').textContent = '그림자 몬스터는 백색광을 흡수합니다! 중앙 삼각 프리즘에 백색광을 쏘아 Red / Green / Blue 빛으로 분산시켜 맞히세요!';
+
+        state.fireMode = 'ray';
+        updateModeButtons();
+
+        state.prisms.push({ x: W * 0.45, y: H * 0.48, size: 74, angle: 0, fixed: true });
+        state.mirrors.push({ x1: W * 0.35, y1: 112, x2: W * 0.78, y2: 120, fixed: true });
+
+        state.monsters.push(
+          { id: 's4_r', type: 'shadow_monster', name: '그림자 몬스터 (RED)', weakColor: 'red', x: W * 0.78, y: H * 0.27, baseY: H * 0.27, radius: 38, hp: 80, maxHp: 80, attackTimer: 4.6, bobOffset: 0.4 },
+          { id: 's4_g', type: 'shadow_monster', name: '그림자 몬스터 (GREEN)', weakColor: 'green', x: W * 0.82, y: H * 0.50, baseY: H * 0.50, radius: 38, hp: 80, maxHp: 80, attackTimer: 5.4, bobOffset: 2.1 },
+          { id: 's4_b', type: 'shadow_monster', name: '그림자 몬스터 (BLUE)', weakColor: 'blue', x: W * 0.76, y: H * 0.73, baseY: H * 0.73, radius: 38, hp: 80, maxHp: 80, attackTimer: 6.2, bobOffset: 3.5 }
+        );
+
+      } else if (stageNum === 5) {
+        // [Stage 5: 쌍둥이 프리즘 협곡]
+        document.getElementById('stageTitleText').textContent = '쌍둥이 프리즘 협곡';
+        document.getElementById('hintTitle').textContent = '과학 원리: 색깔별 굴절 각도 차이와 분산';
+        document.getElementById('hintDesc').textContent = '두 개의 삼각 프리즘과 휴대용 도구([1] 거울, [2] 프리즘)를 조합해 각기 다른 색 약점을 공략하세요!';
+
+        state.fireMode = 'ray';
+        updateModeButtons();
+
+        state.prisms.push(
+          { x: W * 0.40, y: H * 0.34, size: 70, angle: 0, fixed: true },
+          { x: W * 0.52, y: H * 0.62, size: 70, angle: 0.2, fixed: true }
+        );
+
+        state.monsters.push(
+          { id: 's5_b', type: 'shadow_monster', name: '그림자 몬스터 (BLUE)', weakColor: 'blue', x: W * 0.76, y: H * 0.26, baseY: H * 0.26, radius: 38, hp: 90, maxHp: 90, attackTimer: 4.8, bobOffset: 0.3 },
+          { id: 's5_r', type: 'shadow_monster', name: '그림자 몬스터 (RED)', weakColor: 'red', x: W * 0.82, y: H * 0.50, baseY: H * 0.50, radius: 38, hp: 90, maxHp: 90, attackTimer: 5.3, bobOffset: 1.6 },
+          { id: 's5_g', type: 'shadow_monster', name: '그림자 몬스터 (GREEN)', weakColor: 'green', x: W * 0.77, y: H * 0.72, baseY: H * 0.72, radius: 38, hp: 90, maxHp: 90, attackTimer: 5.9, bobOffset: 2.8 }
+        );
+
+      } else if (stageNum === 6) {
+        // [Stage 6: 파동의 신전 입구]
+        document.getElementById('stageTitleText').textContent = '파동의 신전 입구';
+        document.getElementById('hintTitle').textContent = '과학 원리: 파동의 간섭 (정위상 + / 역위상 -)';
+        document.getElementById('hintDesc').textContent = '[Q] 파동 모드로 전환하고 [E] 키로 반대 위상을 맞춰 웨이브 타이탄의 파동 보호막을 상쇄시켜 무너뜨리세요!';
+
+        state.fireMode = 'wave';
+        updateModeButtons();
+
+        state.mirrors.push({ x1: W * 0.30, y1: 112, x2: W * 0.76, y2: 122, fixed: true });
+
+        state.monsters.push(
+          { id: 's6_t1', type: 'wave_titan', name: '웨이브 타이탄 (정위상 +)', x: W * 0.66, y: H * 0.36, baseY: H * 0.36, radius: 38, hp: 85, maxHp: 85, shieldHp: 35, maxShieldHp: 35, wavePhase: 1, attackTimer: 4.8, bobOffset: 0.5 },
+          { id: 's6_t2', type: 'wave_titan', name: '웨이브 타이탄 (역위상 -)', x: W * 0.78, y: H * 0.62, baseY: H * 0.62, radius: 38, hp: 85, maxHp: 85, shieldHp: 35, maxShieldHp: 35, wavePhase: -1, attackTimer: 5.4, bobOffset: 2.0 }
+        );
+
+      } else if (stageNum === 7) {
+        // [Stage 7: 거울과 굴절의 미로]
+        document.getElementById('stageTitleText').textContent = '거울과 굴절의 미로';
+        document.getElementById('hintTitle').textContent = '과학 원리: 반사 + 굴절 연계 경로 설계';
+        document.getElementById('hintDesc').textContent = '천장 거울로 반사된 빛이 수정 매질을 통과하며 굴절되도록 조준해 숨어 있는 적들을 차례로 정화하세요!';
+
+        state.fireMode = 'ray';
+        updateModeButtons();
+
+        state.mirrors.push(
+          { x1: W * 0.26, y1: 114, x2: W * 0.74, y2: 126, fixed: true },
+          { x1: W - 62, y1: 150, x2: W - 75, y2: H * 0.68, fixed: true }
+        );
+        state.mediums.push({ x: W * 0.40, y: H * 0.34, w: W * 0.36, h: H * 0.45, n: 1.40 });
+
+        state.monsters.push(
+          { id: 's7_g', type: 'mirror_guardian', name: '고대 미러 가디언', x: W * 0.56, y: H * 0.25, baseY: H * 0.25, radius: 35, hp: 105, maxHp: 105, attackTimer: 4.5, bobOffset: 0.4 },
+          { id: 's7_r', type: 'refraction_phantom', name: '심연 굴절 유령', x: W * 0.66, y: H * 0.62, baseY: H * 0.62, radius: 50, hp: 90, maxHp: 90, attackTimer: 5.5, bobOffset: 1.7 }
+        );
+
+      } else if (stageNum === 8) {
+        // [Stage 8: 프리즘 & 파동 교차로]
+        document.getElementById('stageTitleText').textContent = '프리즘 & 파동 교차로';
+        document.getElementById('hintTitle').textContent = '과학 원리: 파동 간섭과 빛의 분산 병행';
+        document.getElementById('hintDesc').textContent = '파동으로 타이탄의 보호막을 깨고, 프리즘으로 분산시킨 색깔 빛으로 그림자 몬스터를 동시에 공략하세요!';
+
+        state.fireMode = 'wave';
+        updateModeButtons();
+
+        state.prisms.push({ x: W * 0.46, y: H * 0.50, size: 72, angle: 0, fixed: true });
+        state.mirrors.push({ x1: W * 0.32, y1: 112, x2: W * 0.78, y2: 122, fixed: true });
+
+        state.monsters.push(
+          { id: 's8_t', type: 'wave_titan', name: '웨이브 타이탄', x: W * 0.64, y: H * 0.28, baseY: H * 0.28, radius: 38, hp: 90, maxHp: 90, shieldHp: 40, maxShieldHp: 40, wavePhase: 1, attackTimer: 4.7, bobOffset: 0.2 },
+          { id: 's8_g', type: 'shadow_monster', name: '그림자 몬스터 (GREEN)', weakColor: 'green', x: W * 0.78, y: H * 0.52, baseY: H * 0.52, radius: 38, hp: 85, maxHp: 85, attackTimer: 5.2, bobOffset: 1.5 },
+          { id: 's8_b', type: 'shadow_monster', name: '그림자 몬스터 (BLUE)', weakColor: 'blue', x: W * 0.74, y: H * 0.74, baseY: H * 0.74, radius: 38, hp: 85, maxHp: 85, attackTimer: 5.8, bobOffset: 2.9 }
+        );
+
+      } else if (stageNum === 9) {
+        // [Stage 9: 어둠의 성채 전위대]
+        document.getElementById('stageTitleText').textContent = '어둠의 성채 전위대';
+        document.getElementById('hintTitle').textContent = '과학 원리: 빛과 파동의 종합 응용';
+        document.getElementById('hintDesc').textContent = '최종 보스 직전의 강력한 전위대입니다! 반사·굴절·분산·상쇄 간섭을 모두 활용해 성채를 돌파하세요!';
+
+        state.fireMode = 'wave';
+        updateModeButtons();
+
+        state.mirrors.push({ x1: W * 0.28, y1: 112, x2: W * 0.76, y2: 124, fixed: true });
+        state.mediums.push({ x: W * 0.36, y: H * 0.44, w: W * 0.34, h: H * 0.34, n: 1.38 });
+        state.prisms.push({ x: W * 0.48, y: H * 0.32, size: 68, angle: 0, fixed: true });
+
+        state.monsters.push(
+          { id: 's9_t', type: 'wave_titan', name: '성채 웨이브 타이탄', x: W * 0.64, y: H * 0.28, baseY: H * 0.28, radius: 40, hp: 100, maxHp: 100, shieldHp: 45, maxShieldHp: 45, wavePhase: -1, attackTimer: 4.5, bobOffset: 0.6 },
+          { id: 's9_r', type: 'shadow_monster', name: '그림자 몬스터 (RED)', weakColor: 'red', x: W * 0.80, y: H * 0.56, baseY: H * 0.56, radius: 38, hp: 95, maxHp: 95, attackTimer: 5.2, bobOffset: 2.1 }
+        );
+
+      } else if (stageNum === 10) {
+        // [Stage 10: 최종 보스전 - 어둠의 지배자]
+        document.getElementById('stageTitleText').textContent = '최종 보스전: 어둠의 지배자 (10/10)';
+        document.getElementById('hintTitle').textContent = '과학 원리: 파동의 상쇄 간섭 + 복합 광학 공략';
+        document.getElementById('hintDesc').textContent = '1단계: [Q] 파동 모드에서 보스와 반대 위상(+ / -) 파동으로 보호막 파괴 → 2단계: 프리즘·거울 광선으로 보스 코어 격파!';
+
+        state.fireMode = 'wave';
+        updateModeButtons();
+
+        // 상단 거울 & 프리즘 배치
+        state.mirrors.push({
+          x1: W * 0.26, y1: 112,
+          x2: W * 0.75, y2: 128,
+          fixed: true
+        });
+        state.prisms.push({
+          x: W * 0.46,
+          y: H * 0.52,
+          size: 68,
+          angle: 0,
+          fixed: true
+        });
+
+        // 중간 수호자: 웨이브 타이탄
+        state.monsters.push({
+          id: 'titan',
+          type: 'wave_titan',
+          name: '웨이브 타이탄',
+          x: W * 0.62,
+          y: H * 0.32,
+          baseY: H * 0.32,
+          radius: 38,
+          hp: 80,
+          maxHp: 80,
+          shieldHp: 35,
+          maxShieldHp: 35,
+          wavePhase: 1,
+          attackTimer: 4.8,
+          bobOffset: 0.5
+        });
+
+        // 최종 보스: 어둠의 지배자
+        state.monsters.push({
+          id: 'boss',
+          type: 'dark_lord',
+          name: '어둠의 지배자',
+          x: W * 0.80,
+          y: H * 0.54,
+          baseY: H * 0.54,
+          radius: 54,
+          hp: 140,
+          maxHp: 140,
+          shieldHp: 60,
+          maxShieldHp: 60,
+          wavePhase: -1,
+          requiresDispersed: true,
+          attackTimer: 4.5,
+          bobOffset: 1.5
+        });
+      }
+    }
+
+    /**
+     * 기하학 & 물리 광선 추적 엔진 (반사, 굴절, 삼각 프리즘 분산)
+     */
+    function intersectSegment(rx, ry, rdx, rdy, x1, y1, x2, y2) {
+      const sx = x2 - x1;
+      const sy = y2 - y1;
+      const denom = rdx * sy - rdy * sx;
+      if (Math.abs(denom) < 1e-6) return null;
+
+      const t = ((x1 - rx) * sy - (y1 - ry) * sx) / denom;
+      const u = ((x1 - rx) * rdy - (y1 - ry) * rdx) / denom;
+
+      if (t > 2 && u >= 0 && u <= 1) {
+        const len = Math.hypot(sx, sy);
+        let nx = -sy / len;
+        let ny = sx / len;
+        // 입사 광선 반대 방향 법선 정렬
+        if (rdx * nx + rdy * ny > 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        return {
+          t,
+          x: rx + rdx * t,
+          y: ry + rdy * t,
+          nx,
+          ny
+        };
+      }
+      return null;
+    }
+
+    function intersectCircle(rx, ry, rdx, rdy, cx, cy, cr) {
+      const fx = rx - cx;
+      const fy = ry - cy;
+      const b = 2 * (fx * rdx + fy * rdy);
+      const c = fx * fx + fy * fy - cr * cr;
+      let disc = b * b - 4 * c;
+      if (disc < 0) return null;
+      disc = Math.sqrt(disc);
+      const t1 = (-b - disc) / 2;
+      const t2 = (-b + disc) / 2;
+      const t = t1 > 2 ? t1 : (t2 > 2 ? t2 : -1);
+      if (t > 2) {
+        const hx = rx + rdx * t;
+        const hy = ry + rdy * t;
+        const nx = (hx - cx) / cr;
+        const ny = (hy - cy) / cr;
+        return { t, x: hx, y: hy, nx, ny };
+      }
+      return null;
+    }
+
+    // 사각형(매질)과의 가장 가까운 교점 탐색
+    function intersectRect(rx, ry, rdx, rdy, rect) {
+      const edges = [
+        [rect.x, rect.y, rect.x + rect.w, rect.y],
+        [rect.x + rect.w, rect.y, rect.x + rect.w, rect.y + rect.h],
+        [rect.x + rect.w, rect.y + rect.h, rect.x, rect.y + rect.h],
+        [rect.x, rect.y + rect.h, rect.x, rect.y]
+      ];
+      let best = null;
+      for (const [x1, y1, x2, y2] of edges) {
+        const hit = intersectSegment(rx, ry, rdx, rdy, x1, y1, x2, y2);
+        if (hit && (!best || hit.t < best.t)) {
+          best = hit;
+        }
+      }
+      return best;
+    }
+
+    // 스넬의 법칙(Snell's Law) 기반 굴절 벡터 계산
+    function refractVector(dx, dy, nx, ny, eta) {
+      const cosI = -(nx * dx + ny * dy);
+      const sinT2 = eta * eta * (1.0 - cosI * cosI);
+      if (sinT2 > 1.0) {
+        // 전반사
+        return {
+          dx: dx + 2 * cosI * nx,
+          dy: dy + 2 * cosI * ny
+        };
+      }
+      const cosT = Math.sqrt(1.0 - sinT2);
+      return {
+        dx: eta * dx + (eta * cosI - cosT) * nx,
+        dy: eta * dy + (eta * cosI - cosT) * ny
+      };
+    }
+
+    // 삼각 프리즘 꼭짓점 반환
+    function getPrismVertices(prism) {
+      const pts = [];
+      for (let i = 0; i < 3; i++) {
+        const a = prism.angle - Math.PI / 2 + (i * Math.PI * 2) / 3;
+        pts.push({
+          x: prism.x + Math.cos(a) * prism.size,
+          y: prism.y + Math.sin(a) * prism.size
+        });
+      }
+      return pts;
+    }
+
+    // 광선 경로 시뮬레이션 (isPreview=true면 점선 가이드용, false면 실제 타격 판정 포함)
+    function traceLightRays(startX, startY, startAngle, isPreview = false) {
+      const segments = [];
+      const hits = [];
+      const maxLen = isPreview ? state.upgrades.guideLength : 1650;
+      const maxBounces = state.upgrades.maxBounces;
+
+      // 모든 반사 거울 수집 (고정 거울 + 유저 설치 거울)
+      const allMirrors = [...state.mirrors];
+      for (const tool of state.userTools) {
+        if (tool.type === 'mirror') {
+          const half = 44;
+          allMirrors.push({
+            x1: tool.x - Math.cos(tool.angle) * half,
+            y1: tool.y - Math.sin(tool.angle) * half,
+            x2: tool.x + Math.cos(tool.angle) * half,
+            y2: tool.y + Math.sin(tool.angle) * half
+          });
+        }
+      }
+
+      // 모든 프리즘 수집 (고정 프리즘 + 유저 설치 프리즘)
+      const allPrisms = [...state.prisms];
+      for (const tool of state.userTools) {
+        if (tool.type === 'prism') {
+          allPrisms.push({
+            x: tool.x,
+            y: tool.y,
+            size: 62,
+            angle: tool.angle
+          });
+        }
+      }
+
+      // 재귀 광선 추적 함수
+      function castRay(rx, ry, dx, dy, colorType, depth, remainingDist, reflected, refracted, dispersed) {
+        if (depth > maxBounces || remainingDist <= 5) return;
+
+        let closest = null;
+
+        // 1. 화면 경계 체크
+        const W = canvas.width;
+        const H = canvas.height;
+        const bounds = [
+          [0, 0, W, 0],
+          [W, 0, W, H],
+          [W, H, 0, H],
+          [0, H, 0, 0]
+        ];
+        for (const [x1, y1, x2, y2] of bounds) {
+          const h = intersectSegment(rx, ry, dx, dy, x1, y1, x2, y2);
+          if (h && (!closest || h.t < closest.t)) {
+            closest = { ...h, kind: 'wall' };
+          }
+        }
+
+        // 2. 거울 충돌 체크
+        for (const m of allMirrors) {
+          const h = intersectSegment(rx, ry, dx, dy, m.x1, m.y1, m.x2, m.y2);
+          if (h && (!closest || h.t < closest.t)) {
+            closest = { ...h, kind: 'mirror' };
+          }
+        }
+
+        // 3. 굴절 매질 경계 체크
+        for (const med of state.mediums) {
+          const h = intersectRect(rx, ry, dx, dy, med);
+          if (h && (!closest || h.t < closest.t)) {
+            // 현재 시작점이 매질 내부인지 외부인지 판별
+            const inside = (rx > med.x && rx < med.x + med.w && ry > med.y && ry < med.y + med.h);
+            closest = { ...h, kind: 'medium', inside, n: med.n };
+          }
+        }
+
+        // 4. 삼각 프리즘 충돌 체크
+        for (const pr of allPrisms) {
+          const v = getPrismVertices(pr);
+          const edges = [
+            [v[0].x, v[0].y, v[1].x, v[1].y],
+            [v[1].x, v[1].y, v[2].x, v[2].y],
+            [v[2].x, v[2].y, v[0].x, v[0].y]
+          ];
+          for (const [x1, y1, x2, y2] of edges) {
+            const h = intersectSegment(rx, ry, dx, dy, x1, y1, x2, y2);
+            if (h && (!closest || h.t < closest.t)) {
+              closest = { ...h, kind: 'prism', prism: pr };
+            }
+          }
+        }
+
+        // 5. 몬스터 충돌 체크
+        for (const mon of state.monsters) {
+          if (mon.hp <= 0) continue;
+          const h = intersectCircle(rx, ry, dx, dy, mon.x, mon.y, mon.radius);
+          if (h && (!closest || h.t < closest.t)) {
+            closest = { ...h, kind: 'monster', monster: mon };
+          }
+        }
+
+        if (!closest) return;
+
+        // 미리보기 길이 제한 적용
+        if (isPreview && closest.t > remainingDist) {
+          segments.push({
+            x1: rx,
+            y1: ry,
+            x2: rx + dx * remainingDist,
+            y2: ry + dy * remainingDist,
+            color: colorType
+          });
+          return;
+        }
+
+        segments.push({
+          x1: rx,
+          y1: ry,
+          x2: closest.x,
+          y2: closest.y,
+          color: colorType
+        });
+
+        const nextDist = remainingDist - closest.t;
+
+        if (closest.kind === 'mirror') {
+          // 입사각 = 반사각 공식 적용: R = D - 2(D·N)N
+          const dot = dx * closest.nx + dy * closest.ny;
+          const rdx = dx - 2 * dot * closest.nx;
+          const rdy = dy - 2 * dot * closest.ny;
+          castRay(closest.x + rdx * 2, closest.y + rdy * 2, rdx, rdy, colorType, depth + 1, nextDist, true, refracted, dispersed);
+
+        } else if (closest.kind === 'medium') {
+          // 매질 진입 시 n1/n2 = 1/n, 탈출 시 n/1
+          const eta = closest.inside ? closest.n : (1.0 / closest.n);
+          const ref = refractVector(dx, dy, closest.nx, closest.ny, eta);
+          const len = Math.hypot(ref.dx, ref.dy);
+          castRay(closest.x + (ref.dx / len) * 3, closest.y + (ref.dy / len) * 3, ref.dx / len, ref.dy / len, colorType, depth + 1, nextDist, reflected, true, dispersed);
+
+        } else if (closest.kind === 'prism') {
+          // 백색광이 프리즘에 닿으면 Red / Green / Blue 3갈래 스펙트럼으로 분산!
+          if (colorType === 'white') {
+            const baseAngle = Math.atan2(dy, dx);
+            const spectrum = [
+              { color: 'red', offset: -0.16 },
+              { color: 'green', offset: 0.02 },
+              { color: 'blue', offset: 0.20 }
+            ];
+            for (const sp of spectrum) {
+              const a = baseAngle + sp.offset;
+              const sdx = Math.cos(a);
+              const sdy = Math.sin(a);
+              // 프리즘 반대편으로 관통해서 분산 광선 출사
+              const exitX = closest.x + sdx * (closest.prism.size * 1.15);
+              const exitY = closest.y + sdy * (closest.prism.size * 1.15);
+              segments.push({
+                x1: closest.x,
+                y1: closest.y,
+                x2: exitX,
+                y2: exitY,
+                color: sp.color
+              });
+              castRay(exitX, exitY, sdx, sdy, sp.color, depth + 1, nextDist, reflected, refracted, true);
+            }
+          } else {
+            // 이미 단색광이면 굴절 통과
+            const a = Math.atan2(dy, dx) + 0.08;
+            const sdx = Math.cos(a);
+            const sdy = Math.sin(a);
+            castRay(closest.x + sdx * 32, closest.y + sdy * 32, sdx, sdy, colorType, depth + 1, nextDist, reflected, true, dispersed);
+          }
+
+        } else if (closest.kind === 'monster') {
+          const mon = closest.monster;
+          // 미러 가디언 정면 방패 판정 (왼쪽에서 들어온 빛은 방패에 튕겨나감)
+          if (mon.type === 'mirror_guardian' && closest.nx < -0.25) {
+            const dot = dx * closest.nx + dy * closest.ny;
+            const rdx = dx - 2 * dot * closest.nx;
+            const rdy = dy - 2 * dot * closest.ny;
+            if (!isPreview) {
+              hits.push({ monster: mon, x: closest.x, y: closest.y, blockedByShield: true, colorType, reflected, refracted, dispersed });
+            }
+            castRay(closest.x + rdx * 2, closest.y + rdy * 2, rdx, rdy, colorType, depth + 1, nextDist, true, refracted, dispersed);
+          } else {
+            if (!isPreview) {
+              hits.push({ monster: mon, x: closest.x, y: closest.y, blockedByShield: false, colorType, reflected, refracted, dispersed });
+            }
+          }
+        }
+      }
+
+      castRay(startX, startY, Math.cos(startAngle), Math.sin(startAngle), 'white', 0, maxLen, false, false, false);
+      return { segments, hits };
+    }
+
+    /**
+     * 발사 액션 처리 (빛 광선 vs 파동 투사체)
+     */
+    function fireWeapon() {
+      if (state.screen !== 'playing' || state.player.fireCooldown > 0) return;
+
+      const tip = getStaffTipPosition();
+      state.player.fireCooldown = 0.28;
+      state.player.staffGlow = 1.0;
+
+      if (state.fireMode === 'ray') {
+        playSynthSound('ray');
+        const { segments, hits } = traceLightRays(tip.x, tip.y, state.player.aimAngle, false);
+        state.activeBeams.push({
+          segments,
+          alpha: 1.0
+        });
+
+        // 명중 결과 평가 (과학 원리 기반 판정)
+        for (const h of hits) {
+          const mon = h.monster;
+          if (mon.hp <= 0) continue;
+
+          if (h.blockedByShield) {
+            playSynthSound('shield');
+            spawnFloatingText(h.x, h.y - 18, '🛡️ 거울 방패 반사! 등 뒤를 노리세요', '#94a3b8');
+            spawnParticles(h.x, h.y, '#38bdf8', 8);
+            continue;
+          }
+
+          // 파동 보호막이 살아있는 보스/타이탄은 광선 공격 차단
+          if ((mon.type === 'wave_titan' || mon.type === 'dark_lord') && mon.shieldHp > 0) {
+            playSynthSound('shield');
+            spawnFloatingText(h.x, h.y - 24, '〰️ 파동 보호막! [Q] 파동 모드로 상쇄 간섭 필요', '#c084fc');
+            spawnParticles(h.x, h.y, '#c084fc', 10);
+            continue;
+          }
+
+          // 몬스터별 과학 원리 약점 판정
+          if (mon.type === 'mirror_guardian') {
+            if (h.reflected) {
+              applyDamageToMonster(mon, 55, h.x, h.y, '✨ 입사각=반사각 명중! (+250)', '#38bdf8', 250);
+            } else {
+              applyDamageToMonster(mon, 20, h.x, h.y, '빛 직격! (반사 활용 시 추가 피해)', '#fde047', 100);
+            }
+          } else if (mon.type === 'refraction_phantom') {
+            if (h.refracted) {
+              applyDamageToMonster(mon, 75, h.x, h.y, '💧 빛의 굴절 적중! (+250)', '#38bdf8', 250);
+            } else {
+              applyDamageToMonster(mon, 50, h.x, h.y, '✨ 굴절 유령 명중! (+150)', '#7dd3fc', 150);
+            }
+          } else if (mon.type === 'shadow_monster') {
+            if (h.colorType === 'white') {
+              // 백색광 흡수 -> 체력 회복
+              mon.hp = Math.min(mon.maxHp, mon.hp + 10);
+              playSynthSound('shield');
+              spawnFloatingText(h.x, h.y - 20, '🌑 백색광 흡수! 프리즘으로 빛을 분산시키세요!', '#f43f5e');
+              spawnParticles(h.x, h.y, '#64748b', 10);
+            } else if (h.colorType === mon.weakColor) {
+              applyDamageToMonster(mon, 100, h.x, h.y, `🌈 프리즘 분산 성공! (${mon.weakColor.toUpperCase()} 약점)`, '#fde047', 300);
+            } else {
+              spawnFloatingText(h.x, h.y - 20, `색깔 불일치! (${mon.weakColor.toUpperCase()} 빛 필요)`, '#94a3b8');
+            }
+          } else if (mon.type === 'wave_titan') {
+            applyDamageToMonster(mon, 55, h.x, h.y, '⚡ 타이탄 코어 타격! (+200)', '#38bdf8', 200);
+          } else if (mon.type === 'dark_lord') {
+            applyDamageToMonster(mon, 60, h.x, h.y, '🌟 빛 광선 코어 타격! (+400)', '#fde047', 400);
+          }
+        }
+
+      } else {
+        // 파동 모드 발사 (상쇄 간섭 유도 보정 포함)
+        playSynthSound('wave');
+        let waveAngle = state.player.aimAngle;
+        for (const mon of state.monsters) {
+          if (mon.hp <= 0 || mon.shieldHp <= 0) continue;
+          const toMon = Math.atan2(mon.y - tip.y, mon.x - tip.x);
+          if (Math.abs(toMon - waveAngle) < 0.14) {
+            waveAngle = toMon;
+            break;
+          }
+        }
+        state.playerWaves.push({
+          x: tip.x,
+          y: tip.y,
+          vx: Math.cos(waveAngle) * 560,
+          vy: Math.sin(waveAngle) * 560,
+          phase: state.wavePhase,
+          life: 2.4,
+          angle: waveAngle
+        });
+      }
+    }
+
+    function applyDamageToMonster(mon, baseDmg, hx, hy, msg, color, bonusScore) {
+      const dmg = Math.round(baseDmg * state.upgrades.damageMult);
+      mon.hp = Math.max(0, mon.hp - dmg);
+      state.combo += 1;
+      state.score += bonusScore + state.combo * 20;
+      playSynthSound('hit');
+      spawnFloatingText(hx, hy - 22, msg, color);
+      spawnParticles(hx, hy, color, 16);
+      updateHudStats();
+
+      if (mon.hp <= 0) {
+        spawnFloatingText(mon.x, mon.y - 40, `💥 ${mon.name} 정화 완료!`, '#4ade80');
+        spawnParticles(mon.x, mon.y, '#fde047', 28);
+        checkStageClear();
+      }
+    }
+
+    function checkStageClear() {
+      if (state.stageTransitioning) return;
+      const alive = state.monsters.filter(m => m.hp > 0);
+      if (alive.length === 0) {
+        state.stageTransitioning = true;
+        playSynthSound('clear');
+        setTimeout(() => {
+          if (state.stage < 3) {
+            state.screen = 'reward';
+            document.getElementById('rewardTitle').textContent = `Stage ${state.stage} 클리어! 보상 선택`;
+            rewardModal.classList.remove('hidden');
+          } else {
+            state.screen = 'victory';
+            document.getElementById('endEmoji').textContent = '🏆';
+            document.getElementById('endTitle').textContent = '빛의 세계를 구했습니다!';
+            document.getElementById('endSubtitle').textContent = '빛의 반사, 굴절, 분산, 파동의 간섭 원리를 완벽히 활용하여 어둠의 지배자를 물리쳤습니다!';
+            document.getElementById('endScore').textContent = state.score.toLocaleString();
+            endModal.classList.remove('hidden');
+          }
+        }, 700);
+      }
+    }
+
+    // 파티클 & 플로팅 텍스트 생성
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 180;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          color,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          size: 2.5 + Math.random() * 3.5
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color = '#fde047') {
+      state.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 1.45,
+        vy: -38
+      });
+    }
+
+    // HUD 업데이트
+    function updateHudStats() {
+      const hpPct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
+      document.getElementById('hpText').textContent = `${state.hp} / ${state.maxHp}`;
+      document.getElementById('hpBar').style.width = `${hpPct}%`;
+      document.getElementById('scoreText').textContent = state.score.toLocaleString();
+      document.getElementById('comboText').textContent = state.combo > 1 ? `${state.combo} COMBO!` : '';
+      document.getElementById('toolCountText').textContent = `${state.userTools.length}/2`;
+    }
+
+    function updateModeButtons() {
+      const btnRay = document.getElementById('btnModeRay');
+      const btnWave = document.getElementById('btnModeWave');
+      const btnPhase = document.getElementById('btnWavePhase');
+
+      if (state.fireMode === 'ray') {
+        btnRay.className = 'px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 shadow cursor-pointer flex items-center gap-1';
+        btnWave.className = 'px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-purple-300 border border-purple-500/40 cursor-pointer flex items-center gap-1';
+        btnPhase.classList.add('hidden');
+      } else {
+        btnRay.className = 'px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-sky-300 border border-sky-500/40 cursor-pointer flex items-center gap-1';
+        btnWave.className = 'px-2.5 py-2 rounded-xl text-xs font-bold bg-purple-500 text-white shadow cursor-pointer flex items-center gap-1';
+        btnPhase.classList.remove('hidden');
+        if (state.wavePhase === 1) {
+          btnPhase.textContent = '위상: 정위상 (+)';
+          btnPhase.className = 'px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-600 text-white border border-cyan-300 cursor-pointer';
+        } else {
+          btnPhase.textContent = '위상: 역위상 (-)';
+          btnPhase.className = 'px-2.5 py-2 rounded-xl text-xs font-bold bg-fuchsia-600 text-white border border-fuchsia-300 cursor-pointer';
+        }
+      }
+    }
+
+    function updateToolButtons() {
+      const btnMirror = document.getElementById('btnToolMirror');
+      const btnPrism = document.getElementById('btnToolPrism');
+      btnMirror.className = state.selectedTool === 'mirror'
+        ? 'px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-400 text-slate-950 shadow cursor-pointer flex items-center gap-1'
+        : 'px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 cursor-pointer flex items-center gap-1';
+      btnPrism.className = state.selectedTool === 'prism'
+        ? 'px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 shadow cursor-pointer flex items-center gap-1'
+        : 'px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/30 cursor-pointer flex items-center gap-1';
+      document.getElementById('toolCountText').textContent = `${state.userTools.length}/2`;
+    }
+
+    // 도구 설치 및 회전
+    function placeOrSelectToolAt(x, y) {
+      // 기존 설치된 도구 근처를 클릭했으면 해당 도구 선택 및 회전
+      for (let i = 0; i < state.userTools.length; i++) {
+        const t = state.userTools[i];
+        if (Math.hypot(t.x - x, t.y - y) < 42) {
+          state.selectedToolIndex = i;
+          t.angle += Math.PI / 8;
+          spawnFloatingText(t.x, t.y - 25, '↻ 도구 각도 회전!', '#38bdf8');
+          return true;
+        }
+      }
+
+      if (state.selectedTool) {
+        if (state.userTools.length >= 2) {
+          state.userTools.shift(); // 가장 오래된 도구 교체
+        }
+        state.userTools.push({
+          type: state.selectedTool,
+          x,
+          y,
+          angle: state.selectedTool === 'mirror' ? -Math.PI / 4 : 0
+        });
+        state.selectedToolIndex = state.userTools.length - 1;
+        spawnFloatingText(x, y - 24, state.selectedTool === 'mirror' ? '🪞 보조 거울 설치! ([R] 회전)' : '🔺 휴대 프리즘 설치! ([R] 회전)', '#fde047');
+        state.selectedTool = null;
+        updateToolButtons();
+        return true;
+      }
+      return false;
+    }
+
+    function rotateActiveTool(delta = Math.PI / 12) {
+      if (state.userTools.length === 0) return;
+      const idx = state.selectedToolIndex >= 0 && state.selectedToolIndex < state.userTools.length
+        ? state.selectedToolIndex
+        : state.userTools.length - 1;
+      state.userTools[idx].angle += delta;
+    }
+
+    // 메인 업데이트 루프
+    function update(dt) {
+      if (state.screen !== 'playing') return;
+      state.time += dt;
+
+      // 플레이어 좌우 이동 (A / D / 방향키 / 터치 이동 버튼)
+      const moveSpeed = 280;
+      const moveLeft = state.keys['KeyA'] || state.keys['ArrowLeft'] || state.keys['MoveLeftBtn'];
+      const moveRight = state.keys['KeyD'] || state.keys['ArrowRight'] || state.keys['MoveRightBtn'];
+      const maxPlayerX = Math.min(360, canvas.width * 0.35);
+      if (moveLeft) {
+        state.player.x = Math.max(65, state.player.x - moveSpeed * dt);
+      }
+      if (moveRight) {
+        state.player.x = Math.min(maxPlayerX, state.player.x + moveSpeed * dt);
+      }
+
+      // W키 점프 및 중력 물리 적용
+      const groundY = canvas.height - 135;
+      const gravity = 1150;
+      const jumpVelocity = -470;
+      if (state.keys['KeyW'] && state.player.isGrounded) {
+        state.player.vy = jumpVelocity;
+        state.player.isGrounded = false;
+        spawnParticles(state.player.x, groundY + 38, '#7dd3fc', 8);
+      }
+      if (!state.player.isGrounded) {
+        state.player.vy += gravity * dt;
+        state.player.y += state.player.vy * dt;
+        if (state.player.y >= groundY) {
+          state.player.y = groundY;
+          state.player.vy = 0;
+          state.player.isGrounded = true;
+        }
+      } else {
+        state.player.y = groundY;
+      }
+
+      // 조준 각도 업데이트 (약점 방향에 근접할 때 부드러운 자석 보정 적용)
+      const baseX = state.player.x + 10;
+      const baseY = state.player.y + 2;
+      let targetAngle = Math.atan2(state.mouse.y - baseY, state.mouse.x - baseX);
+      if (state.fireMode === 'ray') {
+        const rawProbe = traceLightRays(baseX + Math.cos(targetAngle) * 52, baseY + Math.sin(targetAngle) * 52, targetAngle, true);
+        const rawWeak = rawProbe.segments.some(s => s.color !== 'white') || state.monsters.some(m => m.hp > 0 && Math.hypot(m.x - state.mouse.x, m.y - state.mouse.y) < m.radius + 36);
+        if (!rawWeak) {
+          for (let offset of [-0.025, 0.025, -0.05, 0.05]) {
+            const candidate = targetAngle + offset;
+            const probe = traceLightRays(baseX + Math.cos(candidate) * 52, baseY + Math.sin(candidate) * 52, candidate, true);
+            const hitsMonster = probe.segments.some(seg =>
+              state.monsters.some(m => m.hp > 0 && Math.hypot(m.x - seg.x2, m.y - seg.y2) < m.radius + 14)
+            );
+            if (hitsMonster) {
+              targetAngle = candidate;
+              break;
+            }
+          }
+        }
+      }
+      state.player.aimAngle = targetAngle;
+
+      if (state.player.fireCooldown > 0) state.player.fireCooldown -= dt;
+      if (state.player.staffGlow > 0) state.player.staffGlow = Math.max(0, state.player.staffGlow - dt * 3.5);
+
+      // 광선 잔상 페이드아웃
+      for (let i = state.activeBeams.length - 1; i >= 0; i--) {
+        state.activeBeams[i].alpha -= dt * 2.2;
+        if (state.activeBeams[i].alpha <= 0) {
+          state.activeBeams.splice(i, 1);
+        }
+      }
+
+      // 플레이어 파동 투사체 업데이트
+      for (let i = state.playerWaves.length - 1; i >= 0; i--) {
+        const pw = state.playerWaves[i];
+        pw.x += pw.vx * dt;
+        pw.y += pw.vy * dt;
+        pw.life -= dt;
+
+        // 적 파동과의 상쇄 간섭 충돌 검사
+        let neutralized = false;
+        for (let j = state.enemyWaves.length - 1; j >= 0; j--) {
+          const ew = state.enemyWaves[j];
+          if (Math.hypot(pw.x - ew.x, pw.y - ew.y) < 38) {
+            if (pw.phase !== ew.phase) {
+              // 상쇄 간섭 성공!
+              state.enemyWaves.splice(j, 1);
+              neutralized = true;
+              state.score += 180;
+              playSynthSound('hit');
+              spawnFloatingText(ew.x, ew.y - 20, '〰️ 반대 위상 상쇄 간섭! 파동 소멸 (+180)', '#4ade80');
+              spawnParticles(ew.x, ew.y, '#4ade80', 16);
+              updateHudStats();
+              break;
+            } else {
+              // 보강 간섭 경고
+              neutralized = true;
+              playSynthSound('shield');
+              spawnFloatingText(ew.x, ew.y - 20, '⚠️ 같은 위상 보강 간섭! 반대 위상을 쏘세요', '#f43f5e');
+              break;
+            }
+          }
+        }
+        if (neutralized) {
+          state.playerWaves.splice(i, 1);
+          continue;
+        }
+
+        // 보스/타이탄 파동 보호막 타격 검사
+        for (const mon of state.monsters) {
+          if (mon.hp <= 0) continue;
+          if (Math.hypot(pw.x - mon.x, pw.y - mon.y) < mon.radius + 28) {
+            if ((mon.type === 'wave_titan' || mon.type === 'dark_lord') && mon.shieldHp > 0) {
+              if (pw.phase !== mon.wavePhase) {
+                mon.shieldHp = Math.max(0, mon.shieldHp - 35);
+                state.score += 220;
+                playSynthSound('hit');
+                spawnFloatingText(mon.x, mon.y - 36, `✨ 상쇄 간섭 보호막 타격! (잔여 ${mon.shieldHp})`, '#38bdf8');
+                spawnParticles(pw.x, pw.y, '#38bdf8', 16);
+                if (mon.shieldHp === 0) {
+                  spawnFloatingText(mon.x, mon.y - 58, '💥 파동 보호막 붕괴! 이제 빛 광선으로 공격하세요!', '#fde047');
+                }
+                updateHudStats();
+              } else {
+                playSynthSound('shield');
+                spawnFloatingText(mon.x, mon.y - 36, `⚠️ 위상 불일치! (${mon.wavePhase === 1 ? '역위상 -' : '정위상 +'} 필요)`, '#f43f5e');
+              }
+            } else {
+              spawnFloatingText(mon.x, mon.y - 25, '보호막 없음! 빛 광선 모드로 전환하세요', '#cbd5e1');
+            }
+            state.playerWaves.splice(i, 1);
+            break;
+          }
+        }
+
+        if (pw && pw.life <= 0) {
+          state.playerWaves.splice(i, 1);
+        }
+      }
+
+      // 적 파동/어둠탄 업데이트
+      for (let i = state.enemyWaves.length - 1; i >= 0; i--) {
+        const ew = state.enemyWaves[i];
+        ew.x += ew.vx * dt;
+        ew.y += ew.vy * dt;
+
+        // 플레이어 피격 판정
+        if (Math.hypot(ew.x - state.player.x, ew.y - state.player.y) < 36) {
+          state.hp = Math.max(0, state.hp - ew.damage);
+          state.combo = 0;
+          playSynthSound('shield');
+          spawnFloatingText(state.player.x, state.player.y - 45, `💥 어둠 파동 피격 (-${ew.damage} HP)`, '#f43f5e');
+          spawnParticles(state.player.x, state.player.y, '#f43f5e', 14);
+          updateHudStats();
+          state.enemyWaves.splice(i, 1);
+
+          if (state.hp <= 0) {
+            state.screen = 'gameover';
+            document.getElementById('endEmoji').textContent = '🌑';
+            document.getElementById('endTitle').textContent = '빛 에너지가 모두 소진되었습니다';
+            document.getElementById('endSubtitle').textContent = '어둠의 공격을 피하거나 반대 위상 파동으로 상쇄 간섭을 일으켜 방어해 보세요!';
+            document.getElementById('endScore').textContent = state.score.toLocaleString();
+            endModal.classList.remove('hidden');
+          }
+          continue;
+        }
+
+        if (ew.x < -50 || ew.y < -50 || ew.y > canvas.height + 50) {
+          state.enemyWaves.splice(i, 1);
+        }
+      }
+
+      // 몬스터 움직임 및 공격 타이머
+      for (const mon of state.monsters) {
+        if (mon.hp <= 0) continue;
+        mon.y = mon.baseY + Math.sin(state.time * 2.1 + mon.bobOffset) * 14;
+
+        mon.attackTimer -= dt;
+        if (mon.attackTimer <= 0) {
+          mon.attackTimer = state.stage === 10 ? 4.8 : 5.2;
+          const angleToHero = Math.atan2(state.player.y - mon.y, state.player.x - mon.x);
+          const phase = mon.wavePhase || (Math.random() > 0.5 ? 1 : -1);
+          state.enemyWaves.push({
+            x: mon.x - mon.radius,
+            y: mon.y,
+            vx: Math.cos(angleToHero) * 185,
+            vy: Math.sin(angleToHero) * 185,
+            phase,
+            damage: state.stage === 10 ? 9 : 8,
+            angle: angleToHero
+          });
+        }
+      }
+    }
+
+    function checkStageClear() {
+      if (state.stageTransitioning) return;
+      const alive = state.monsters.filter(m => m.hp > 0);
+      if (alive.length === 0) {
+        state.stageTransitioning = true;
+        playSynthSound('clear');
+        setTimeout(() => {
+          if (state.stage < 10) {
+            state.screen = 'reward';
+            document.getElementById('rewardTitle').textContent = `Stage ${state.stage} / 10 클리어! 보상 선택`;
+            rewardModal.classList.remove('hidden');
+          } else {
+            state.screen = 'victory';
+            document.getElementById('endEmoji').textContent = '🏆';
+            document.getElementById('endTitle').textContent = '빛의 세계를 구했습니다!';
+            document.getElementById('endSubtitle').textContent = '10단계 여정 동안 빛의 반사, 굴절, 분산, 파동의 간섭 원리를 완벽히 활용하여 어둠의 지배자를 물리쳤습니다!';
+            document.getElementById('endScore').textContent = state.score.toLocaleString();
+            endModal.classList.remove('hidden');
+          }
+        }, 700);
+      }
+    }
+
+    /**
+     * 메인 렌더링 루프
+     */
+    function getRayColorStyle(colorType, alpha = 1) {
+      switch (colorType) {
+        case 'red': return `rgba(248, 113, 113, ${alpha})`;
+        case 'green': return `rgba(74, 222, 128, ${alpha})`;
+        case 'blue': return `rgba(96, 165, 250, ${alpha})`;
+        default: return `rgba(254, 249, 195, ${alpha})`;
+      }
+    }
+
+    function render() {
+      const W = canvas.width;
+      const H = canvas.height;
+
+      // 1. 어두운 수정 동굴 그라데이션 배경
+      const bgGrad = ctx.createRadialGradient(W * 0.3, H * 0.4, 40, W * 0.5, H * 0.5, Math.max(W, H));
+      bgGrad.addColorStop(0, '#111936');
+      bgGrad.addColorStop(0.6, '#090d1e');
+      bgGrad.addColorStop(1, '#04060e');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. 배경 반짝이는 크리스탈 장식
+      for (const cr of state.bgCrystals) {
+        const pulse = 0.7 + 0.3 * Math.sin(state.time * 2 + cr.pulseOffset);
+        ctx.save();
+        ctx.translate(cr.x, cr.y);
+        ctx.rotate(cr.angle);
+        ctx.fillStyle = cr.color;
+        ctx.globalAlpha = cr.alpha * pulse;
+        ctx.beginPath();
+        ctx.moveTo(0, -cr.size);
+        ctx.lineTo(cr.size * 0.45, 0);
+        ctx.lineTo(0, cr.size);
+        ctx.lineTo(-cr.size * 0.45, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      // 3. 하단 수정 발판 (플레이어 이동 플랫폼)
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.75)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(35, H - 92, Math.min(390, W * 0.42), 18, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4. 굴절 매질 구역 렌더링 (Stage 1)
+      for (const med of state.mediums) {
+        ctx.save();
+        const mGrad = ctx.createLinearGradient(med.x, med.y, med.x + med.w, med.y + med.h);
+        mGrad.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+        mGrad.addColorStop(1, 'rgba(14, 165, 233, 0.28)');
+        ctx.fillStyle = mGrad;
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(med.x, med.y, med.w, med.h, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = 'bold 12px "Noto Sans KR"';
+        ctx.fillText(`💧 투명 수정 매질 (굴절률 n=${med.n})`, med.x + 12, med.y + 22);
+        ctx.restore();
+      }
+
+      // 5. 고정 반사 거울 렌더링
+      for (const m of state.mirrors) {
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(m.x1, m.y1);
+        ctx.lineTo(m.x2, m.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(m.x1, m.y1);
+        ctx.lineTo(m.x2, m.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. 고정 삼각 프리즘 렌더링
+      for (const pr of state.prisms) {
+        const pts = getPrismVertices(pr);
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        ctx.lineTo(pts[1].x, pts[1].y);
+        ctx.lineTo(pts[2].x, pts[2].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 11px "Noto Sans KR"';
+        ctx.textAlign = 'center';
+        ctx.fillText('삼각 프리즘', pr.x, pr.y + pr.size + 16);
+        ctx.restore();
+      }
+
+      // 7. 유저 설치 도구 렌더링 (보조 거울 / 휴대용 프리즘)
+      for (let i = 0; i < state.userTools.length; i++) {
+        const t = state.userTools[i];
+        ctx.save();
+        if (t.type === 'mirror') {
+          const half = 44;
+          const x1 = t.x - Math.cos(t.angle) * half;
+          const y1 = t.y - Math.sin(t.angle) * half;
+          const x2 = t.x + Math.cos(t.angle) * half;
+          const y2 = t.y + Math.sin(t.angle) * half;
+
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 6;
+          ctx.shadowColor = '#22d3ee';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#cffafe';
+          ctx.font = '11px "Noto Sans KR"';
+          ctx.textAlign = 'center';
+          ctx.fillText('보조 거울', t.x, t.y + 24);
+        } else {
+          const pts = getPrismVertices({ x: t.x, y: t.y, size: 62, angle: t.angle });
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          ctx.lineTo(pts[1].x, pts[1].y);
+          ctx.lineTo(pts[2].x, pts[2].y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '11px "Noto Sans KR"';
+          ctx.textAlign = 'center';
+          ctx.fillText('휴대 프리즘', t.x, t.y + 48);
+        }
+        ctx.restore();
+      }
+
+      // 8. 조준 가이드라인 점선 (빛 광선 모드일 때 실시간 반사·굴절·분산 예측선 표시)
+      if (state.screen === 'playing') {
+        const tip = getStaffTipPosition();
+        if (state.fireMode === 'ray') {
+          const preview = traceLightRays(tip.x, tip.y, state.player.aimAngle, true);
+          ctx.save();
+          ctx.setLineDash([7, 5]);
+          ctx.lineWidth = 2.6;
+          let lockLabel = null;
+          for (const seg of preview.segments) {
+            ctx.strokeStyle = getRayColorStyle(seg.color, 0.72);
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.stroke();
+
+            for (const mon of state.monsters) {
+              if (mon.hp <= 0) continue;
+              if (Math.hypot(mon.x - seg.x2, mon.y - seg.y2) < mon.radius + 20) {
+                if (mon.type === 'shadow_monster') {
+                  lockLabel = seg.color === mon.weakColor
+                    ? `✨ ${mon.weakColor.toUpperCase()} 약점 조준 중! 클릭해서 발사`
+                    : `💡 프리즘 통과 후 ${mon.weakColor.toUpperCase()} 빛으로 맞추세요`;
+                } else if (mon.type === 'refraction_phantom') {
+                  lockLabel = '💧 굴절 유령 조준 완료! (매질 굴절 반영됨) 클릭해서 발사';
+                } else if (mon.type === 'mirror_guardian') {
+                  lockLabel = '🪞 미러 가디언 반사 경로 포착! 클릭해서 발사';
+                }
+              }
+            }
+          }
+          ctx.restore();
+
+          if (lockLabel) {
+            ctx.save();
+            ctx.font = 'bold 12px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            const lx = Math.min(Math.max(state.mouse.x, 140), W - 140);
+            const ly = Math.max(state.mouse.y - 26, 95);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.beginPath();
+            ctx.roundRect(lx - 135, ly - 16, 270, 24, 8);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.fillText(lockLabel, lx, ly);
+            ctx.restore();
+          }
+        } else {
+          // 파동 모드 조준선
+          ctx.save();
+          ctx.setLineDash([6, 5]);
+          ctx.strokeStyle = state.wavePhase === 1 ? 'rgba(56, 189, 248, 0.75)' : 'rgba(232, 121, 249, 0.75)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(tip.x, tip.y);
+          ctx.lineTo(tip.x + Math.cos(state.player.aimAngle) * 320, tip.y + Math.sin(state.player.aimAngle) * 320);
+          ctx.stroke();
+          ctx.restore();
+
+          // 보호막 대상 반대 위상 안내 표시
+          for (const mon of state.monsters) {
+            if (mon.hp <= 0 || mon.shieldHp <= 0) continue;
+            const needPhase = mon.wavePhase === 1 ? '역위상 (-)' : '정위상 (+)';
+            const isMatched = state.wavePhase !== mon.wavePhase;
+            ctx.save();
+            ctx.font = 'bold 12px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = isMatched ? '#4ade80' : '#f43f5e';
+            ctx.fillText(
+              isMatched ? `✅ ${needPhase} 맞춤! 발사해서 보호막 파괴` : `❌ [E] 눌러 ${needPhase}으로 전환하세요!`,
+              mon.x,
+              mon.y - mon.radius - 42
+            );
+            ctx.restore();
+          }
+        }
+      }
+
+      // 9. 몬스터 렌더링
+      for (const mon of state.monsters) {
+        if (mon.hp <= 0) continue;
+        drawMonster(mon);
+      }
+
+      // 10. 주인공 캐릭터 렌더링
+      drawHeroCharacter(ctx, state.player.x, state.player.y, state.player.aimAngle, state.player.staffGlow, 1.08);
+
+      // 11. 발사된 빛 광선 빔 이펙트
+      for (const beam of state.activeBeams) {
+        ctx.save();
+        for (const seg of beam.segments) {
+          ctx.strokeStyle = getRayColorStyle(seg.color, beam.alpha);
+          ctx.lineWidth = 6 * beam.alpha;
+          ctx.shadowColor = getRayColorStyle(seg.color, 1);
+          ctx.shadowBlur = 16;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(seg.x1, seg.y1);
+          ctx.lineTo(seg.x2, seg.y2);
+          ctx.stroke();
+
+          // 중심 코어 백색 선
+          ctx.strokeStyle = `rgba(255, 255, 255, ${beam.alpha * 0.85})`;
+          ctx.lineWidth = 2 * beam.alpha;
+          ctx.beginPath();
+          ctx.moveTo(seg.x1, seg.y1);
+          ctx.lineTo(seg.x2, seg.y2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 12. 파동 투사체 렌더링 (사인파 그래픽)
+      for (const pw of state.playerWaves) {
+        drawSineWaveProjectile(pw.x, pw.y, pw.angle, pw.phase, pw.phase === 1 ? '#38bdf8' : '#e879f9');
+      }
+      for (const ew of state.enemyWaves) {
+        drawSineWaveProjectile(ew.x, ew.y, ew.angle, ew.phase, '#a855f7');
+      }
+
+      // 13. 파티클 & 교육 피드백 텍스트
+      for (const p of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ft of state.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life);
+        ctx.font = 'bold 14px "Noto Sans KR"';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // 도구 설치 대기 마우스 프리뷰 표시
+      if (state.screen === 'playing' && state.selectedTool) {
+        ctx.save();
+        ctx.globalAlpha = 0.65;
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 12px "Noto Sans KR"';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          state.selectedTool === 'mirror' ? '클릭하여 [보조 거울] 배치' : '클릭하여 [휴대 프리즘] 배치',
+          state.mouse.x,
+          state.mouse.y - 18
+        );
+        ctx.beginPath();
+        ctx.arc(state.mouse.x, state.mouse.y, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 사인파 투사체 그리기
+    function drawSineWaveProjectile(x, y, angle, phase, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      for (let lx = -26; lx <= 26; lx += 3) {
+        const ly = Math.sin((lx / 26) * Math.PI * 2) * 12 * phase;
+        if (lx === -26) ctx.moveTo(lx, ly);
+        else ctx.lineTo(lx, ly);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px Orbitron';
+      ctx.textAlign = 'center';
+      ctx.fillText(phase === 1 ? '+' : '-', 0, -16);
+      ctx.restore();
+    }
+
+    // 몬스터 그래픽 렌더링
+    function drawMonster(mon) {
+      ctx.save();
+      ctx.translate(mon.x, mon.y);
+
+      if (mon.type === 'mirror_guardian') {
+        // 중갑 기사 실루엣
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, mon.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 정면(좌측) 반사 거울 방패
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 6;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, mon.radius + 6, Math.PI * 0.62, Math.PI * 1.38);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // 우측 후면 약점 표시
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(mon.radius - 4, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 눈
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-12, -8, 10, 5);
+
+      } else if (mon.type === 'refraction_phantom') {
+        // 반투명 굴절 유령 + 넉넉한 약점 마커 링
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, mon.radius + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const visualR = mon.radius * 0.82;
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.38)';
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, -4, visualR, Math.PI, 0);
+        ctx.lineTo(visualR, visualR * 0.8);
+        ctx.lineTo(0, visualR * 0.45);
+        ctx.lineTo(-visualR, visualR * 0.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(-10, -6, 5, 0, Math.PI * 2);
+        ctx.arc(10, -6, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (mon.type === 'shadow_monster') {
+        // 그림자 몬스터 (약점 색깔 오라 + 외곽 표시 링)
+        const auraMap = { red: '#ef4444', green: '#22c55e', blue: '#3b82f6' };
+        const weakHex = auraMap[mon.weakColor] || '#a855f7';
+
+        ctx.strokeStyle = weakHex;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.65;
+        ctx.beginPath();
+        ctx.arc(0, 0, mon.radius + 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = weakHex;
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = weakHex;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, mon.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = weakHex;
+        ctx.beginPath();
+        ctx.arc(-9, -5, 4.5, 0, Math.PI * 2);
+        ctx.arc(9, -5, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else if (mon.type === 'wave_titan' || mon.type === 'dark_lord') {
+        // 보스 / 중간 보스
+        const isBoss = mon.type === 'dark_lord';
+        ctx.fillStyle = isBoss ? '#1e1b4b' : '#312e81';
+        ctx.strokeStyle = isBoss ? '#f43f5e' : '#a855f7';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, mon.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 보스 뿔 장식
+        ctx.fillStyle = '#4c1d95';
+        ctx.beginPath();
+        ctx.moveTo(-22, -mon.radius + 8);
+        ctx.lineTo(-36, -mon.radius - 20);
+        ctx.lineTo(-8, -mon.radius + 2);
+        ctx.moveTo(22, -mon.radius + 8);
+        ctx.lineTo(36, -mon.radius - 20);
+        ctx.lineTo(8, -mon.radius + 2);
+        ctx.fill();
+
+        // 중앙 코어
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(0, 4, isBoss ? 14 : 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 파동 보호막이 남아있으면 사인파 링 표시
+        if (mon.shieldHp > 0) {
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.arc(0, 0, mon.radius + 14, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#e9d5ff';
+          ctx.font = 'bold 11px "Noto Sans KR"';
+          ctx.textAlign = 'center';
+          ctx.fillText(`파동 보호막 (${mon.wavePhase === 1 ? '정위상 +' : '역위상 -'})`, 0, -mon.radius - 26);
+        }
+      }
+
+      // 몬스터 이름 & 체력바
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 12px "Noto Sans KR"';
+      ctx.textAlign = 'center';
+      ctx.fillText(mon.name, 0, mon.radius + 20);
+
+      const barW = 64;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-barW / 2, mon.radius + 26, barW, 6);
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(-barW / 2, mon.radius + 26, barW * (mon.hp / mon.maxHp), 6);
+
+      ctx.restore();
+    }
+
+    // 메인 애니메이션 루프
+    let lastTimestamp = 0;
+    function gameLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0.016);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // 이벤트 리스너 등록
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.x = e.clientX - rect.left;
+      state.mouse.y = e.clientY - rect.top;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (state.screen !== 'playing') return;
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.x = e.clientX - rect.left;
+      state.mouse.y = e.clientY - rect.top;
+
+      if (e.button === 2) {
+        // 우클릭 시 보조 거울 즉시 설치/회전
+        if (!state.selectedTool) state.selectedTool = 'mirror';
+        placeOrSelectToolAt(state.mouse.x, state.mouse.y);
+        return;
+      }
+
+      if (e.button === 0) {
+        if (state.selectedTool) {
+          placeOrSelectToolAt(state.mouse.x, state.mouse.y);
+        } else {
+          fireWeapon();
+        }
+      }
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    canvas.addEventListener('wheel', (e) => {
+      if (state.screen === 'playing') {
+        rotateActiveTool(e.deltaY > 0 ? Math.PI / 14 : -Math.PI / 14);
+      }
+    }, { passive: true });
+
+    // 터치 지원
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.screen !== 'playing') return;
+      const t = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.x = t.clientX - rect.left;
+      state.mouse.y = t.clientY - rect.top;
+      if (state.selectedTool) {
+        placeOrSelectToolAt(state.mouse.x, state.mouse.y);
+      } else {
+        fireWeapon();
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.x = t.clientX - rect.left;
+      state.mouse.y = t.clientY - rect.top;
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      state.keys[e.code] = true;
+      if (state.screen !== 'playing') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        fireWeapon();
+      } else if (e.code === 'KeyQ') {
+        state.fireMode = state.fireMode === 'ray' ? 'wave' : 'ray';
+        updateModeButtons();
+      } else if (e.code === 'KeyE') {
+        if (state.fireMode === 'wave') {
+          state.wavePhase *= -1;
+          updateModeButtons();
+        }
+      } else if (e.code === 'Digit1') {
+        state.selectedTool = state.selectedTool === 'mirror' ? null : 'mirror';
+        updateToolButtons();
+      } else if (e.code === 'Digit2') {
+        state.selectedTool = state.selectedTool === 'prism' ? null : 'prism';
+        updateToolButtons();
+      } else if (e.code === 'KeyR') {
+        rotateActiveTool(Math.PI / 10);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      state.keys[e.code] = false;
+    });
+
+    // 버튼 바인딩
+    document.getElementById('btnStartGame').addEventListener('click', () => {
+      titleOverlay.classList.add('hidden');
+      hudTop.classList.remove('hidden');
+      hudBottom.classList.remove('hidden');
+      state.hp = 100;
+      state.score = 0;
+      state.combo = 0;
+      state.upgrades = { guideLength: 420, damageMult: 1.0, maxBounces: 5 };
+      state.screen = 'playing';
+      loadStage(1);
+    });
+
+    document.getElementById('btnModeRay').addEventListener('click', () => {
+      state.fireMode = 'ray';
+      updateModeButtons();
+    });
+
+    document.getElementById('btnModeWave').addEventListener('click', () => {
+      state.fireMode = 'wave';
+      updateModeButtons();
+    });
+
+    document.getElementById('btnWavePhase').addEventListener('click', () => {
+      state.wavePhase *= -1;
+      updateModeButtons();
+    });
+
+    document.getElementById('btnToolMirror').addEventListener('click', () => {
+      state.selectedTool = state.selectedTool === 'mirror' ? null : 'mirror';
+      updateToolButtons();
+    });
+
+    document.getElementById('btnToolPrism').addEventListener('click', () => {
+      state.selectedTool = state.selectedTool === 'prism' ? null : 'prism';
+      updateToolButtons();
+    });
+
+    document.getElementById('btnRotateTool').addEventListener('click', () => {
+      rotateActiveTool(Math.PI / 10);
+    });
+
+    document.getElementById('btnClearTools').addEventListener('click', () => {
+      state.userTools = [];
+      state.selectedTool = null;
+      state.selectedToolIndex = -1;
+      updateToolButtons();
+    });
+
+    document.getElementById('btnFireAction').addEventListener('click', () => {
+      fireWeapon();
+    });
+
+    // 하단 터치 이동 버튼
+    const btnLeft = document.getElementById('btnMoveLeft');
+    const btnRight = document.getElementById('btnMoveRight');
+    btnLeft.addEventListener('mousedown', () => state.keys['MoveLeftBtn'] = true);
+    btnLeft.addEventListener('mouseup', () => state.keys['MoveLeftBtn'] = false);
+    btnLeft.addEventListener('mouseleave', () => state.keys['MoveLeftBtn'] = false);
+    btnLeft.addEventListener('touchstart', () => state.keys['MoveLeftBtn'] = true, { passive: true });
+    btnLeft.addEventListener('touchend', () => state.keys['MoveLeftBtn'] = false);
+
+    btnRight.addEventListener('mousedown', () => state.keys['MoveRightBtn'] = true);
+    btnRight.addEventListener('mouseup', () => state.keys['MoveRightBtn'] = false);
+    btnRight.addEventListener('mouseleave', () => state.keys['MoveRightBtn'] = false);
+    btnRight.addEventListener('touchstart', () => state.keys['MoveRightBtn'] = true, { passive: true });
+    btnRight.addEventListener('touchend', () => state.keys['MoveRightBtn'] = false);
+
+    // 보상 카드 선택
+    document.querySelectorAll('.reward-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const r = card.getAttribute('data-reward');
+        if (r === 'potion') {
+          state.hp = Math.min(state.maxHp, state.hp + 40);
+        } else if (r === 'guide') {
+          state.upgrades.guideLength += 260;
+        } else if (r === 'prism') {
+          state.upgrades.damageMult += 0.35;
+          state.upgrades.maxBounces += 1;
+        }
+        rewardModal.classList.add('hidden');
+        state.screen = 'playing';
+        loadStage(state.stage + 1);
+      });
+    });
+
+    // 과학 도감 열기/닫기
+    let prevScreenBeforeModal = 'playing';
+    document.getElementById('btnEncyclopedia').addEventListener('click', () => {
+      prevScreenBeforeModal = state.screen;
+      state.screen = 'paused';
+      encyclopediaModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btnCloseEncyclopedia').addEventListener('click', () => {
+      encyclopediaModal.classList.add('hidden');
+      state.screen = prevScreenBeforeModal;
+    });
+
+    // 현재 스테이지 빠른 재시작
+    document.getElementById('btnRetryQuick').addEventListener('click', () => {
+      if (state.screen === 'playing') {
+        state.hp = Math.max(state.hp, 60);
+        loadStage(state.stage);
+      }
+    });
+
+    // 전체 재시작
+    document.getElementById('btnRestartAll').addEventListener('click', () => {
+      endModal.classList.add('hidden');
+      state.hp = 100;
+      state.score = 0;
+      state.combo = 0;
+      state.upgrades = { guideLength: 420, damageMult: 1.0, maxBounces: 5 };
+      state.screen = 'playing';
+      loadStage(1);
+    });
+
+    // 초기화 및 루프 시작
+    window.onload = function () {
+      resizeCanvas();
+      renderHeroPreview();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
